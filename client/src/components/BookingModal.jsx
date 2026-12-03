@@ -35,6 +35,12 @@ const getTodayDate = () => {
   return `${year}-${month}-${day}`;
 };
 
+const formatDisplayDate = (isoDate) => {
+  if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate;
+  const parsed = new Date(`${isoDate}T00:00:00`);
+  return Number.isNaN(parsed.getTime()) ? isoDate : parsed.toLocaleDateString('en-IN');
+};
+
 const getSeatPrice = (seatId) => {
   const rowObj = ROWS.find((r) => r.label === seatId[0]);
   return rowObj ? rowObj.price : 250;
@@ -173,6 +179,8 @@ export default function BookingModal({ movie, onClose, user, onBookingSuccess })
   const resolvedStatus = bookingData?.paymentStatus || 'Paid';
   const resolvedRef = bookingData?.paymentRef || 'PAY-CONFIRMED';
   const resolvedDate = bookingData?.showDate || showDate;
+  const displayDate = formatDisplayDate(resolvedDate);
+  const isUpcomingBooking = resolvedDate > today;
 
   const qrPayload = bookingData
     ? JSON.stringify({
@@ -204,18 +212,65 @@ export default function BookingModal({ movie, onClose, user, onBookingSuccess })
         {bookingData ? (
           <div>
             <div className="ticket-stub">
-              <h3><i className="bx bxs-check-circle"></i> Booking Confirmed</h3>
-              <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                Scan this QR code at the cinema entrance
-              </p>
+              {isUpcomingBooking ? (
+                <>
+                  <h3 style={{ color: '#facc15' }}>
+                    <i className="bx bxs-lock-alt"></i> Booking Confirmed (Upcoming)
+                  </h3>
+                  <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                    QR code is locked and will unlock on <strong>{displayDate}</strong>
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h3><i className="bx bxs-check-circle"></i> Booking Confirmed</h3>
+                  <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                    Scan this QR code at the cinema entrance
+                  </p>
+                </>
+              )}
 
-              <div className="qr-wrapper">
-                <QRCodeSVG value={qrPayload} size={130} bgColor="#ffffff" fgColor="#090a0f" level="M" />
+              <div
+                className="qr-wrapper"
+                style={{ position: 'relative', overflow: 'hidden' }}
+              >
+                <div
+                  style={
+                    isUpcomingBooking
+                      ? { filter: 'blur(7px)', opacity: 0.55, pointerEvents: 'none', userSelect: 'none' }
+                      : undefined
+                  }
+                >
+                  <QRCodeSVG value={qrPayload} size={130} bgColor="#ffffff" fgColor="#090a0f" level="M" />
+                </div>
+
+                {isUpcomingBooking && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      background: 'rgba(9, 10, 15, 0.55)',
+                      color: '#fff',
+                      fontSize: '0.75rem',
+                      fontWeight: 600,
+                      textAlign: 'center',
+                      padding: '0.5rem',
+                      borderRadius: '10px',
+                    }}
+                  >
+                    <i className="bx bxs-lock" style={{ fontSize: '1.2rem', color: '#facc15', marginBottom: '0.2rem' }}></i>
+                    <span>Unlocks on {displayDate}</span>
+                  </div>
+                )}
               </div>
 
               <div className="ticket-details">
                 <div><span>BOOKING ID</span><strong>{bookingData.bookingCode}</strong></div>
-                <div><span>DATE</span><strong>{resolvedDate}</strong></div>
+                <div><span>DATE</span><strong>{displayDate}</strong></div>
                 <div><span>SHOWTIME</span><strong>{bookingData.showtime}</strong></div>
                 <div><span>SEATS</span><strong>{bookingData.seats.join(', ')}</strong></div>
                 <div><span>PAYMENT</span><strong>{resolvedMode} • {resolvedStatus}</strong></div>

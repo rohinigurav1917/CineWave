@@ -1,6 +1,10 @@
+const express = require('express');
+const router = express.Router();
+const Booking = require('../models/Booking');
+
 const SEAT_HOLD_HOURS = 3;
 
-// 1. Fetch occupied seats for a specific movie + date + showtime (within last 3 hours)
+// GET occupied seats for a movie + date + showtime (within last 3 hours)
 router.get('/occupied', async (req, res) => {
   try {
     const { movieId, showDate, showtime } = req.query;
@@ -22,40 +26,59 @@ router.get('/occupied', async (req, res) => {
   }
 });
 
-// 2. Save showDate when creating a booking
+// POST create new booking
 router.post('/', async (req, res) => {
   try {
     const { movieId, showDate, showtime, seats, snacks, totalPrice, paymentMode, userId } = req.body;
     const cutoffTime = new Date(Date.now() - SEAT_HOLD_HOURS * 60 * 60 * 1000);
 
+    const resolvedShowDate = showDate || new Date().toISOString().split('T')[0];
+
     const existing = await Booking.find({
       movieId,
-      showDate,
+      showDate: resolvedShowDate,
       showtime,
       createdAt: { $gte: cutoffTime },
       seats: { $in: seats },
     });
 
     if (existing.length > 0) {
-      return res.status(409).json({ error: 'One or more seats were just booked.' });
+      return res.status(409).json({ error: 'One or more selected seats were just booked.' });
     }
+
+    const bookingCode = `CW-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+    const paymentRef = `PAY-${Date.now().toString().slice(-6)}`;
 
     const booking = await Booking.create({
       userId,
       movieId,
-      bookingCode: `CW-${Math.floor(100000 + Math.random() * 900000)}`,
-      showDate,
+      bookingCode,
+      showDate: resolvedShowDate,
       showtime,
       seats,
-      snacks,
+      snacks: snacks || [],
       totalPrice,
       paymentMode: paymentMode || 'UPI',
       paymentStatus: 'Paid',
-      paymentRef: `PAY-${Date.now().toString().slice(-6)}`,
+      paymentRef,
     });
 
     res.status(201).json(booking);
   } catch (err) {
-    res.status(500).json({ error: 'Booking failed' });
+    res.status(500).json({ error: 'Booking failed. Please try again.' });
   }
 });
+
+// GET all bookings for a user (Order History)
+router.get('/user/:userId', async (req, res) => {
+  try {
+    const tickets = await Booking.find({ userId: req.params.userId })
+      .populate('movieId')
+      .sort({ createdAt: -1 });
+    res.json(tickets);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to fetch user bookings' });
+  }
+});
+
+module.exports = router;

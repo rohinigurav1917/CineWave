@@ -30,14 +30,20 @@ const parseShowDateTime = (ticket) => {
     }
   }
 
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
+  const showDayStart = new Date(year, month - 1, day, 0, 0, 0);
   const showStart = new Date(year, month - 1, day, hours, minutes, 0);
-  // QR stays valid until 3 hours after showtime starts
   const showExpiry = new Date(showStart.getTime() + 3 * 60 * 60 * 1000);
+
   const formattedDate = showStart.toLocaleDateString('en-IN');
   const isoDate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-  const isExpired = new Date() > showExpiry;
 
-  return { formattedDate, isoDate, isExpired };
+  const isUpcoming = showDayStart.getTime() > todayStart.getTime();
+  const isExpired = !isUpcoming && now.getTime() > showExpiry.getTime();
+  const isActiveToday = !isUpcoming && !isExpired;
+
+  return { formattedDate, isoDate, isUpcoming, isExpired, isActiveToday };
 };
 
 export default function MyTicketsDrawer({ isOpen, onClose, user }) {
@@ -102,7 +108,14 @@ export default function MyTicketsDrawer({ isOpen, onClose, user }) {
               </div>
             ) : (
               tickets.map((ticket) => {
-                const { formattedDate, isExpired } = parseShowDateTime(ticket);
+                const { formattedDate, isUpcoming, isExpired } = parseShowDateTime(ticket);
+                const badgeLabel = isUpcoming ? 'Upcoming' : isExpired ? 'Expired' : 'Active QR';
+                const badgeStyle = isUpcoming
+                  ? { background: 'rgba(250, 204, 21, 0.16)', color: '#facc15' }
+                  : isExpired
+                    ? { background: 'rgba(255, 255, 255, 0.08)', color: 'var(--text-muted)' }
+                    : { background: 'rgba(34, 197, 94, 0.16)', color: '#22c55e' };
+
                 return (
                   <div
                     className="history-ticket"
@@ -124,11 +137,10 @@ export default function MyTicketsDrawer({ isOpen, onClose, user }) {
                               fontWeight: 600,
                               padding: '0.18rem 0.5rem',
                               borderRadius: '999px',
-                              background: isExpired ? 'rgba(255, 255, 255, 0.08)' : 'rgba(34, 197, 94, 0.16)',
-                              color: isExpired ? 'var(--text-muted)' : '#22c55e',
+                              ...badgeStyle,
                             }}
                           >
-                            {isExpired ? 'Expired' : 'Active QR'}
+                            {badgeLabel}
                           </span>
                         </div>
                         <span className="ticket-code">{ticket.bookingCode}</span>
@@ -147,7 +159,7 @@ export default function MyTicketsDrawer({ isOpen, onClose, user }) {
         </div>
       </div>
 
-      {/* Portal QR Ticket Pop-up to document.body above all overlays */}
+      {/* Portal QR Ticket Pop-up above all overlays */}
       {selectedTicket &&
         selectedMeta &&
         createPortal(
@@ -172,13 +184,13 @@ export default function MyTicketsDrawer({ isOpen, onClose, user }) {
               </div>
 
               <div className="ticket-stub">
-                {!selectedMeta.isExpired ? (
+                {selectedMeta.isActiveToday ? (
                   <>
                     <h3>
                       <i className="bx bxs-check-circle"></i> Valid Ticket Pass
                     </h3>
                     <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                      QR valid only on <strong>{selectedMeta.formattedDate}</strong> for the{' '}
+                      QR valid today (<strong>{selectedMeta.formattedDate}</strong>) for the{' '}
                       <strong>{selectedTicket.showtime}</strong> show
                     </p>
 
@@ -190,6 +202,58 @@ export default function MyTicketsDrawer({ isOpen, onClose, user }) {
                         fgColor="#090a0f"
                         level="M"
                       />
+                    </div>
+                  </>
+                ) : selectedMeta.isUpcoming ? (
+                  <>
+                    <h3 style={{ color: '#facc15' }}>
+                      <i className="bx bxs-lock-alt"></i> Upcoming Ticket Pass
+                    </h3>
+                    <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                      QR code is locked and will unlock on{' '}
+                      <strong>{selectedMeta.formattedDate}</strong>
+                    </p>
+
+                    <div
+                      className="qr-wrapper"
+                      style={{ position: 'relative', overflow: 'hidden' }}
+                    >
+                      <div
+                        style={{
+                          filter: 'blur(7px)',
+                          opacity: 0.55,
+                          pointerEvents: 'none',
+                          userSelect: 'none',
+                        }}
+                      >
+                        <QRCodeSVG
+                          value={qrPayload}
+                          size={135}
+                          bgColor="#ffffff"
+                          fgColor="#090a0f"
+                          level="M"
+                        />
+                      </div>
+                      <div
+                        style={{
+                          position: 'absolute',
+                          inset: 0,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          background: 'rgba(9, 10, 15, 0.55)',
+                          color: '#fff',
+                          fontSize: '0.75rem',
+                          fontWeight: 600,
+                          textAlign: 'center',
+                          padding: '0.5rem',
+                          borderRadius: '10px',
+                        }}
+                      >
+                        <i className="bx bxs-lock" style={{ fontSize: '1.2rem', color: '#facc15', marginBottom: '0.2rem' }}></i>
+                        <span>Unlocks on {selectedMeta.formattedDate}</span>
+                      </div>
                     </div>
                   </>
                 ) : (
@@ -204,7 +268,7 @@ export default function MyTicketsDrawer({ isOpen, onClose, user }) {
                         marginBottom: '0.9rem',
                       }}
                     >
-                      This QR pass was valid only for <strong>{selectedMeta.formattedDate}</strong> at{' '}
+                      This QR pass was valid only on <strong>{selectedMeta.formattedDate}</strong> at{' '}
                       <strong>{selectedTicket.showtime}</strong>. Past ticket details are saved below.
                     </p>
                   </>
