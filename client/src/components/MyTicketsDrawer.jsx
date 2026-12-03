@@ -4,11 +4,13 @@ import axios from 'axios';
 import { QRCodeSVG } from 'qrcode.react';
 import { API_URL } from '../config/api';
 
-const parseShowDateTime = (ticket) => {
+const getTicketDateState = (ticket) => {
   let year, month, day;
 
-  if (ticket.showDate && /^\d{4}-\d{2}-\d{2}$/.test(ticket.showDate)) {
-    [year, month, day] = ticket.showDate.split('-').map(Number);
+  if (ticket.showDate && /^\d{4}-\d{2}-\d{2}/.test(ticket.showDate)) {
+    [year, month, day] = ticket.showDate.slice(0, 10).split('-').map(Number);
+  } else if (ticket.showDate && /^\d{2}[/-]\d{2}[/-]\d{4}$/.test(ticket.showDate)) {
+    [day, month, year] = ticket.showDate.split(/[/-]/).map(Number);
   } else {
     const created = new Date(ticket.createdAt);
     year = created.getFullYear();
@@ -16,34 +18,22 @@ const parseShowDateTime = (ticket) => {
     day = created.getDate();
   }
 
-  let hours = 23;
-  let minutes = 59;
-
-  if (ticket.showtime) {
-    const match = ticket.showtime.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-    if (match) {
-      hours = parseInt(match[1], 10);
-      minutes = parseInt(match[2], 10);
-      const meridiem = match[3].toUpperCase();
-      if (meridiem === 'PM' && hours !== 12) hours += 12;
-      if (meridiem === 'AM' && hours === 12) hours = 0;
-    }
-  }
-
   const now = new Date();
-  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
-  const showDayStart = new Date(year, month - 1, day, 0, 0, 0);
-  const showStart = new Date(year, month - 1, day, hours, minutes, 0);
-  const showExpiry = new Date(showStart.getTime() + 3 * 60 * 60 * 1000);
+  const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const showDateObj = new Date(year, month - 1, day);
+  const showMidnight = showDateObj.getTime();
 
-  const formattedDate = showStart.toLocaleDateString('en-IN');
+  const formattedDate = showDateObj.toLocaleDateString('en-IN');
   const isoDate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 
-  const isUpcoming = showDayStart.getTime() > todayStart.getTime();
-  const isExpired = !isUpcoming && now.getTime() > showExpiry.getTime();
-  const isActiveToday = !isUpcoming && !isExpired;
+  let status = 'active'; // 'upcoming' | 'active' | 'expired'
+  if (showMidnight > todayMidnight) {
+    status = 'upcoming';
+  } else if (showMidnight < todayMidnight) {
+    status = 'expired';
+  }
 
-  return { formattedDate, isoDate, isUpcoming, isExpired, isActiveToday };
+  return { formattedDate, isoDate, status };
 };
 
 export default function MyTicketsDrawer({ isOpen, onClose, user }) {
@@ -66,21 +56,20 @@ export default function MyTicketsDrawer({ isOpen, onClose, user }) {
 
   if (!isOpen) return null;
 
-  const selectedMeta = selectedTicket ? parseShowDateTime(selectedTicket) : null;
+  const selectedMeta = selectedTicket ? getTicketDateState(selectedTicket) : null;
 
-  const qrPayload =
-    selectedTicket && selectedMeta && !selectedMeta.isExpired
-      ? JSON.stringify({
-          code: selectedTicket.bookingCode,
-          movie: selectedTicket.movieId?.title || 'Movie',
-          showDate: selectedMeta.isoDate,
-          showtime: selectedTicket.showtime,
-          seats: selectedTicket.seats,
-          total: selectedTicket.totalPrice,
-          paymentMode: selectedTicket.paymentMode || 'UPI',
-          paymentStatus: selectedTicket.paymentStatus || 'Paid',
-        })
-      : '';
+  const qrPayload = selectedTicket
+    ? JSON.stringify({
+        code: selectedTicket.bookingCode,
+        movie: selectedTicket.movieId?.title || 'Movie',
+        showDate: selectedMeta.isoDate,
+        showtime: selectedTicket.showtime,
+        seats: selectedTicket.seats,
+        total: selectedTicket.totalPrice,
+        paymentMode: selectedTicket.paymentMode || 'UPI',
+        paymentStatus: selectedTicket.paymentStatus || 'Paid',
+      })
+    : '';
 
   return (
     <>
@@ -108,13 +97,15 @@ export default function MyTicketsDrawer({ isOpen, onClose, user }) {
               </div>
             ) : (
               tickets.map((ticket) => {
-                const { formattedDate, isUpcoming, isExpired } = parseShowDateTime(ticket);
-                const badgeLabel = isUpcoming ? 'Upcoming' : isExpired ? 'Expired' : 'Active QR';
-                const badgeStyle = isUpcoming
-                  ? { background: 'rgba(250, 204, 21, 0.16)', color: '#facc15' }
-                  : isExpired
-                    ? { background: 'rgba(255, 255, 255, 0.08)', color: 'var(--text-muted)' }
-                    : { background: 'rgba(34, 197, 94, 0.16)', color: '#22c55e' };
+                const { formattedDate, status } = getTicketDateState(ticket);
+                const badgeLabel =
+                  status === 'upcoming' ? 'Upcoming' : status === 'expired' ? 'Expired' : 'Active QR';
+                const badgeStyle =
+                  status === 'upcoming'
+                    ? { background: 'rgba(250, 204, 21, 0.16)', color: '#facc15' }
+                    : status === 'expired'
+                      ? { background: 'rgba(255, 107, 107, 0.16)', color: '#ff6b6b' }
+                      : { background: 'rgba(34, 197, 94, 0.16)', color: '#22c55e' };
 
                 return (
                   <div
@@ -184,7 +175,7 @@ export default function MyTicketsDrawer({ isOpen, onClose, user }) {
               </div>
 
               <div className="ticket-stub">
-                {selectedMeta.isActiveToday ? (
+                {selectedMeta.status === 'active' ? (
                   <>
                     <h3>
                       <i className="bx bxs-check-circle"></i> Valid Ticket Pass
@@ -193,86 +184,105 @@ export default function MyTicketsDrawer({ isOpen, onClose, user }) {
                       QR valid today (<strong>{selectedMeta.formattedDate}</strong>) for the{' '}
                       <strong>{selectedTicket.showtime}</strong> show
                     </p>
-
-                    <div className="qr-wrapper">
-                      <QRCodeSVG
-                        value={qrPayload}
-                        size={135}
-                        bgColor="#ffffff"
-                        fgColor="#090a0f"
-                        level="M"
-                      />
-                    </div>
                   </>
-                ) : selectedMeta.isUpcoming ? (
+                ) : selectedMeta.status === 'upcoming' ? (
                   <>
                     <h3 style={{ color: '#facc15' }}>
                       <i className="bx bxs-lock-alt"></i> Upcoming Ticket Pass
                     </h3>
                     <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                      QR code is locked and will unlock on{' '}
+                      QR code is blurred and will unlock on{' '}
                       <strong>{selectedMeta.formattedDate}</strong>
                     </p>
-
-                    <div
-                      className="qr-wrapper"
-                      style={{ position: 'relative', overflow: 'hidden' }}
-                    >
-                      <div
-                        style={{
-                          filter: 'blur(7px)',
-                          opacity: 0.55,
-                          pointerEvents: 'none',
-                          userSelect: 'none',
-                        }}
-                      >
-                        <QRCodeSVG
-                          value={qrPayload}
-                          size={135}
-                          bgColor="#ffffff"
-                          fgColor="#090a0f"
-                          level="M"
-                        />
-                      </div>
-                      <div
-                        style={{
-                          position: 'absolute',
-                          inset: 0,
-                          display: 'flex',
-                          flexDirection: 'column',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          background: 'rgba(9, 10, 15, 0.55)',
-                          color: '#fff',
-                          fontSize: '0.75rem',
-                          fontWeight: 600,
-                          textAlign: 'center',
-                          padding: '0.5rem',
-                          borderRadius: '10px',
-                        }}
-                      >
-                        <i className="bx bxs-lock" style={{ fontSize: '1.2rem', color: '#facc15', marginBottom: '0.2rem' }}></i>
-                        <span>Unlocks on {selectedMeta.formattedDate}</span>
-                      </div>
-                    </div>
                   </>
                 ) : (
                   <>
                     <h3 style={{ color: '#ff6b6b' }}>
-                      <i className="bx bx-time-five"></i> QR Code Expired
+                      <i className="bx bx-time-five"></i> Expired Ticket Pass
                     </h3>
-                    <p
-                      style={{
-                        fontSize: '0.78rem',
-                        color: 'var(--text-muted)',
-                        marginBottom: '0.9rem',
-                      }}
-                    >
-                      This QR pass was valid only on <strong>{selectedMeta.formattedDate}</strong> at{' '}
-                      <strong>{selectedTicket.showtime}</strong>. Past ticket details are saved below.
+                    <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                      This QR pass expired after <strong>{selectedMeta.formattedDate}</strong>
                     </p>
                   </>
                 )}
+
+                <div
+                  className="qr-wrapper"
+                  style={{ position: 'relative', overflow: 'hidden' }}
+                >
+                  <div
+                    style={
+                      selectedMeta.status !== 'active'
+                        ? {
+                            filter: 'blur(8px)',
+                            opacity: 0.5,
+                            pointerEvents: 'none',
+                            userSelect: 'none',
+                          }
+                        : undefined
+                    }
+                  >
+                    <QRCodeSVG
+                      value={qrPayload}
+                      size={135}
+                      bgColor="#ffffff"
+                      fgColor="#090a0f"
+                      level="M"
+                    />
+                  </div>
+
+                  {selectedMeta.status === 'upcoming' && (
+                    <div
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        background: 'rgba(9, 10, 15, 0.58)',
+                        color: '#fff',
+                        fontSize: '0.75rem',
+                        fontWeight: 600,
+                        textAlign: 'center',
+                        padding: '0.5rem',
+                        borderRadius: '10px',
+                      }}
+                    >
+                      <i
+                        className="bx bxs-lock"
+                        style={{ fontSize: '1.25rem', color: '#facc15', marginBottom: '0.2rem' }}
+                      ></i>
+                      <span>Unlocks on {selectedMeta.formattedDate}</span>
+                    </div>
+                  )}
+
+                  {selectedMeta.status === 'expired' && (
+                    <div
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        background: 'rgba(9, 10, 15, 0.62)',
+                        color: '#fff',
+                        fontSize: '0.75rem',
+                        fontWeight: 600,
+                        textAlign: 'center',
+                        padding: '0.5rem',
+                        borderRadius: '10px',
+                      }}
+                    >
+                      <i
+                        className="bx bx-x-circle"
+                        style={{ fontSize: '1.25rem', color: '#ff6b6b', marginBottom: '0.2rem' }}
+                      ></i>
+                      <span>Expired ({selectedMeta.formattedDate})</span>
+                    </div>
+                  )}
+                </div>
 
                 <div className="ticket-details">
                   <div>

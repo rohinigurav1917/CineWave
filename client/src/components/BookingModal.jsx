@@ -218,7 +218,7 @@ export default function BookingModal({ movie, onClose, user, onBookingSuccess })
                     <i className="bx bxs-lock-alt"></i> Booking Confirmed (Upcoming)
                   </h3>
                   <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                    QR code is locked and will unlock on <strong>{displayDate}</strong>
+                    QR code is blurred and will unlock on <strong>{displayDate}</strong>
                   </p>
                 </>
               ) : (
@@ -237,7 +237,7 @@ export default function BookingModal({ movie, onClose, user, onBookingSuccess })
                 <div
                   style={
                     isUpcomingBooking
-                      ? { filter: 'blur(7px)', opacity: 0.55, pointerEvents: 'none', userSelect: 'none' }
+                      ? { filter: 'blur(8px)', opacity: 0.5, pointerEvents: 'none', userSelect: 'none' }
                       : undefined
                   }
                 >
@@ -253,7 +253,7 @@ export default function BookingModal({ movie, onClose, user, onBookingSuccess })
                       flexDirection: 'column',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      background: 'rgba(9, 10, 15, 0.55)',
+                      background: 'rgba(9, 10, 15, 0.58)',
                       color: '#fff',
                       fontSize: '0.75rem',
                       fontWeight: 600,
@@ -262,7 +262,7 @@ export default function BookingModal({ movie, onClose, user, onBookingSuccess })
                       borderRadius: '10px',
                     }}
                   >
-                    <i className="bx bxs-lock" style={{ fontSize: '1.2rem', color: '#facc15', marginBottom: '0.2rem' }}></i>
+                    <i className="bx bxs-lock" style={{ fontSize: '1.25rem', color: '#facc15', marginBottom: '0.2rem' }}></i>
                     <span>Unlocks on {displayDate}</span>
                   </div>
                 )}
