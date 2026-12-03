@@ -1,13 +1,22 @@
 const bookingSchema = new mongoose.Schema(
   {
-    userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
-    movieId: { type: mongoose.Schema.Types.ObjectId, ref: "Movie", required: true },
-    movieTitle: { type: String, required: true },
-    showDate: { type: String, required: true }, // Format: "YYYY-MM-DD" (e.g. "2026-12-03")
-    showtime: { type: String, required: true }, // e.g. "7:00 PM"
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    movieId: { type: mongoose.Schema.Types.ObjectId, ref: 'Movie', required: true },
+    bookingCode: { type: String, required: true },
+    showDate: { type: String, required: true }, // Saves "YYYY-MM-DD" (e.g., "2026-12-05")
+    showtime: { type: String, required: true },
     seats: [{ type: String, required: true }],
-    totalAmount: { type: Number, required: true },
-    paymentMode: { type: String, default: "UPI" },
+    snacks: [
+      {
+        name: String,
+        qty: Number,
+        price: Number,
+      },
+    ],
+    totalPrice: { type: Number, required: true },
+    paymentMode: { type: String, default: 'UPI' },
+    paymentStatus: { type: String, default: 'Paid' },
+    paymentRef: { type: String },
   },
-  { timestamps: true } // Automatically creates createdAt & updatedAt
+  { timestamps: true }
 );

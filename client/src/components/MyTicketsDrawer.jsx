@@ -2,6 +2,16 @@ import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { API_URL } from '../config/api';
 
+const formatShowDate = (ticket) => {
+  if (ticket.showDate) {
+    const parsed = new Date(`${ticket.showDate}T00:00:00`);
+    return Number.isNaN(parsed.getTime())
+      ? ticket.showDate
+      : parsed.toLocaleDateString('en-IN');
+  }
+  return new Date(ticket.createdAt).toLocaleDateString('en-IN');
+};
+
 export default function MyTicketsDrawer({ isOpen, onClose, user }) {
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -55,7 +65,7 @@ export default function MyTicketsDrawer({ isOpen, onClose, user }) {
                   </div>
                 </div>
                 <div className="history-ticket-bottom">
-                  <span>{new Date(ticket.createdAt).toLocaleDateString()}</span>
+                  <span>Show: {formatShowDate(ticket)}</span>
                   <strong>Paid ₹{ticket.totalPrice}</strong>
                 </div>
               </div>

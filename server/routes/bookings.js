@@ -1,32 +1,33 @@
-const SEAT_HOLD_HOURS = 3; // Change to 0.05 (3 mins) while testing, then back to 3
+const SEAT_HOLD_HOURS = 3;
 
-// GET occupied seats for a specific movie + date + showtime (within last X hours)
-router.get("/occupied", async (req, res) => {
+// 1. Fetch occupied seats for a specific movie + date + showtime (within last 3 hours)
+router.get('/occupied', async (req, res) => {
   try {
     const { movieId, showDate, showtime } = req.query;
     const cutoffTime = new Date(Date.now() - SEAT_HOLD_HOURS * 60 * 60 * 1000);
 
-    const activeBookings = await Booking.find({
+    const filter = {
       movieId,
-      showDate,
       showtime,
       createdAt: { $gte: cutoffTime },
-    });
+    };
+    if (showDate) filter.showDate = showDate;
 
+    const activeBookings = await Booking.find(filter);
     const occupiedSeats = activeBookings.flatMap((b) => b.seats);
-    res.json({ occupiedSeats });
+
+    res.json(occupiedSeats);
   } catch (err) {
-    res.status(500).json({ message: "Failed to fetch occupied seats" });
+    res.status(500).json({ error: 'Failed to load occupied seats' });
   }
 });
 
-// POST create a new booking (checks only active bookings for that date + showtime)
-router.post("/", authMiddleware, async (req, res) => {
+// 2. Save showDate when creating a booking
+router.post('/', async (req, res) => {
   try {
-    const { movieId, movieTitle, showDate, showtime, seats, totalAmount, paymentMode } = req.body;
+    const { movieId, showDate, showtime, seats, snacks, totalPrice, paymentMode, userId } = req.body;
     const cutoffTime = new Date(Date.now() - SEAT_HOLD_HOURS * 60 * 60 * 1000);
 
-    // Check if any requested seat is currently active for this date + showtime
     const existing = await Booking.find({
       movieId,
       showDate,
@@ -36,22 +37,25 @@ router.post("/", authMiddleware, async (req, res) => {
     });
 
     if (existing.length > 0) {
-      return res.status(409).json({ message: "One or more selected seats were just booked." });
+      return res.status(409).json({ error: 'One or more seats were just booked.' });
     }
 
     const booking = await Booking.create({
-      userId: req.user.id,
+      userId,
       movieId,
-      movieTitle,
+      bookingCode: `CW-${Math.floor(100000 + Math.random() * 900000)}`,
       showDate,
       showtime,
       seats,
-      totalAmount,
-      paymentMode,
+      snacks,
+      totalPrice,
+      paymentMode: paymentMode || 'UPI',
+      paymentStatus: 'Paid',
+      paymentRef: `PAY-${Date.now().toString().slice(-6)}`,
     });
 
     res.status(201).json(booking);
   } catch (err) {
-    res.status(500).json({ message: "Booking failed" });
+    res.status(500).json({ error: 'Booking failed' });
   }
 });
