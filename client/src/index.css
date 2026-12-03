@@ -2298,25 +2298,123 @@ body,
 }
 
 /* Add space at the bottom of the slider so dots don't overlap cards */
+/* Reserve space below cards and set Swiper's built-in dot colors */
 .swiper {
   padding-bottom: 45px !important;
+  --swiper-pagination-color: #e50914; /* Change to #007aff if you want the blue dot back */
+  --swiper-pagination-bullet-inactive-color: #888888;
+  --swiper-pagination-bullet-inactive-opacity: 0.6;
+  --swiper-pagination-bullet-size: 8px;
 }
 
-/* Push the pagination dots into that bottom space */
 .swiper-pagination {
   bottom: 8px !important;
 }
 
-/* Style inactive dots */
-.swiper-pagination-bullet {
-  background-color: #666 !important;
+.swiper .swiper-pagination-bullet {
+  background-color: #888888 !important;
   opacity: 0.6 !important;
-  transition: transform 0.2s ease;
+  transition: transform 0.2s ease, background-color 0.2s ease;
 }
 
-/* Highlight the active dot in CineWave red */
-.swiper-pagination-bullet-active {
-  background-color: #e50914 !important;
+.swiper .swiper-pagination-bullet.swiper-pagination-bullet-active {
+  background-color: #e50914 !important; /* Change to #007aff for blue */
   opacity: 1 !important;
-  transform: scale(1.2);
+  transform: scale(1.25);
+}
+
+
+@media (max-width: 768px) {
+  /* Stack admin header, tabs, and form rows vertically */
+  .admin-panel,
+  .admin-container,
+  .admin-modal-content {
+    width: 95% !important;
+    max-width: 100% !important;
+    padding: 16px !important;
+    margin: 10px auto !important;
+  }
+
+  .admin-form,
+  .admin-form-grid,
+  .admin-stats-grid {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px !important;
+  }
+
+  /* Make tables scroll horizontally instead of breaking the page */
+  .admin-table-wrapper,
+  table {
+    display: block !important;
+    width: 100% !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Make action buttons full-width and easy to tap */
+  .admin-actions {
+    flex-direction: column !important;
+    gap: 8px !important;
+  }
+
+  .admin-actions button {
+    width: 100% !important;
+  }
+}
+
+/* ===== Admin Modal Mobile Responsive Fix ===== */
+@media (max-width: 768px) {
+  .admin-modal {
+    width: 94% !important;
+    max-width: 94vw !important;
+    max-height: 88vh !important;
+    overflow-y: auto !important;
+    padding: 1rem !important;
+  }
+
+  .admin-form {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0.65rem !important;
+  }
+
+  .admin-form input,
+  .admin-form select,
+  .admin-form textarea {
+    width: 100% !important;
+    box-sizing: border-box !important;
+    font-size: 0.9rem !important;
+  }
+
+  .admin-form .form-actions {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0.5rem !important;
+  }
+
+  .admin-form .form-actions button {
+    width: 100% !important;
+  }
+
+  .admin-movie-row {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 0.6rem !important;
+    padding: 0.75rem !important;
+  }
+
+  .admin-movie-row .row-buttons {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 0.45rem !important;
+    width: 100% !important;
+  }
+
+  .admin-movie-row .row-buttons button {
+    flex: 1 1 auto !important;
+    font-size: 0.78rem !important;
+    padding: 0.45rem 0.6rem !important;
+  }
 }

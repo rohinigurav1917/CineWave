@@ -1,19 +1,13 @@
-const mongoose = require('mongoose');
-
-const bookingSchema = new mongoose.Schema({
-  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: false },
-  movieId: { type: mongoose.Schema.Types.ObjectId, ref: 'Movie', required: true },
-  seats: [{ type: String, required: true }],
-  snacks: [
-    {
-      name: String,
-      qty: Number,
-      price: Number
-    }
-  ],
-  showtime: { type: String, required: true },
-  totalPrice: { type: Number, required: true },
-  bookingCode: { type: String, required: true }
-}, { timestamps: true });
-
-module.exports = mongoose.model('Booking', bookingSchema);
+const bookingSchema = new mongoose.Schema(
+  {
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    movieId: { type: mongoose.Schema.Types.ObjectId, ref: "Movie", required: true },
+    movieTitle: { type: String, required: true },
+    showDate: { type: String, required: true }, // Format: "YYYY-MM-DD" (e.g. "2026-12-03")
+    showtime: { type: String, required: true }, // e.g. "7:00 PM"
+    seats: [{ type: String, required: true }],
+    totalAmount: { type: Number, required: true },
+    paymentMode: { type: String, default: "UPI" },
+  },
+  { timestamps: true } // Automatically creates createdAt & updatedAt
+);

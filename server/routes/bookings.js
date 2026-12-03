@@ -1,79 +1,57 @@
-const express = require('express');
-const router = express.Router();
-const Booking = require('../models/Booking');
+const SEAT_HOLD_HOURS = 3; // Change to 0.05 (3 mins) while testing, then back to 3
 
-// Get all occupied seats for a movie and showtime
-router.get('/occupied', async (req, res) => {
+// GET occupied seats for a specific movie + date + showtime (within last X hours)
+router.get("/occupied", async (req, res) => {
   try {
-    const { movieId, showtime } = req.query;
-    const bookings = await Booking.find({ movieId, showtime });
-    const occupiedSeats = bookings.flatMap((b) => b.seats);
-    res.json(occupiedSeats);
+    const { movieId, showDate, showtime } = req.query;
+    const cutoffTime = new Date(Date.now() - SEAT_HOLD_HOURS * 60 * 60 * 1000);
+
+    const activeBookings = await Booking.find({
+      movieId,
+      showDate,
+      showtime,
+      createdAt: { $gte: cutoffTime },
+    });
+
+    const occupiedSeats = activeBookings.flatMap((b) => b.seats);
+    res.json({ occupiedSeats });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ message: "Failed to fetch occupied seats" });
   }
 });
 
-// Create a new booking (login/account required)
-router.post('/', async (req, res) => {
+// POST create a new booking (checks only active bookings for that date + showtime)
+router.post("/", authMiddleware, async (req, res) => {
   try {
-    const { movieId, showtime, seats, snacks, totalPrice, userId, paymentMode } = req.body;
+    const { movieId, movieTitle, showDate, showtime, seats, totalAmount, paymentMode } = req.body;
+    const cutoffTime = new Date(Date.now() - SEAT_HOLD_HOURS * 60 * 60 * 1000);
 
-    if (!userId) {
-      return res.status(401).json({
-        error: 'Please sign in or register an account before completing payment.',
-      });
-    }
-
-    if (!movieId || !showtime || !Array.isArray(seats) || seats.length === 0) {
-      return res.status(400).json({
-        error: 'Movie, showtime, and at least one seat are required.',
-      });
-    }
-
+    // Check if any requested seat is currently active for this date + showtime
     const existing = await Booking.find({
       movieId,
+      showDate,
       showtime,
+      createdAt: { $gte: cutoffTime },
       seats: { $in: seats },
     });
+
     if (existing.length > 0) {
-      return res.status(409).json({
-        error: 'One or more selected seats were just booked. Please pick others.',
-      });
+      return res.status(409).json({ message: "One or more selected seats were just booked." });
     }
 
-    const bookingCode = 'CW-' + Math.random().toString(36).substring(2, 8).toUpperCase();
-    const paymentRef = 'PAY-' + Math.random().toString(36).substring(2, 10).toUpperCase();
-
     const booking = await Booking.create({
-      userId,
+      userId: req.user.id,
       movieId,
+      movieTitle,
+      showDate,
       showtime,
       seats,
-      snacks: snacks || [],
-      totalPrice,
-      paymentMode: paymentMode || 'UPI',
-      paymentStatus: 'Paid',
-      paymentRef,
-      bookingCode,
+      totalAmount,
+      paymentMode,
     });
 
     res.status(201).json(booking);
   } catch (err) {
-    res.status(400).json({ error: err.message });
+    res.status(500).json({ message: "Booking failed" });
   }
 });
-
-// Get bookings for a specific user
-router.get('/user/:userId', async (req, res) => {
-  try {
-    const bookings = await Booking.find({ userId: req.params.userId })
-      .populate('movieId')
-      .sort({ createdAt: -1 });
-    res.json(bookings);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-module.exports = router;

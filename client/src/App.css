@@ -182,3 +182,31 @@
     border-right-color: var(--border);
   }
 }
+
+.date-picker-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.date-picker-group label {
+  font-size: 0.9rem;
+  color: #ccc;
+  font-weight: 500;
+}
+
+.date-picker-group input[type="date"] {
+  background-color: #1a1c24;
+  color: #ffffff;
+  border: 1px solid #333;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 0.95rem;
+  outline: none;
+  color-scheme: dark; /* Makes the calendar icon white in dark mode */
+}
+
+.date-picker-group input[type="date"]:focus {
+  border-color: #e50914;
+}

@@ -27,6 +27,14 @@ const PAYMENT_MODES = [
 
 const BANKS = ['HDFC Bank', 'ICICI Bank', 'State Bank of India', 'Axis Bank'];
 
+const getTodayDate = () => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
 const getSeatPrice = (seatId) => {
   const rowObj = ROWS.find((r) => r.label === seatId[0]);
   return rowObj ? rowObj.price : 250;
@@ -44,7 +52,10 @@ const inputStyle = {
 };
 
 export default function BookingModal({ movie, onClose, user, onBookingSuccess }) {
+  const today = getTodayDate();
+
   const [step, setStep] = useState(1); // 1 = Seats, 2 = Snacks & Payment
+  const [showDate, setShowDate] = useState(today);
   const [selectedSeats, setSelectedSeats] = useState([]);
   const [occupiedSeats, setOccupiedSeats] = useState([]);
   const [snackQty, setSnackQty] = useState({});
@@ -74,11 +85,14 @@ export default function BookingModal({ movie, onClose, user, onBookingSuccess })
     setError('');
     axios
       .get(
-        `${API_URL}/api/bookings/occupied?movieId=${movie._id}&showtime=${encodeURIComponent(showtime)}`
+        `${API_URL}/api/bookings/occupied?movieId=${movie._id}&showDate=${encodeURIComponent(showDate)}&showtime=${encodeURIComponent(showtime)}`
       )
-      .then((res) => setOccupiedSeats(res.data))
+      .then((res) => {
+        const seats = Array.isArray(res.data) ? res.data : res.data?.occupiedSeats || [];
+        setOccupiedSeats(seats);
+      })
       .catch((err) => console.error('Failed to load seats:', err));
-  }, [movie?._id, showtime]);
+  }, [movie?._id, showDate, showtime]);
 
   if (!movie) return null;
 
@@ -134,6 +148,7 @@ export default function BookingModal({ movie, onClose, user, onBookingSuccess })
     try {
       const res = await axios.post(`${API_URL}/api/bookings`, {
         movieId: movie._id,
+        showDate,
         showtime,
         seats: selectedSeats,
         snacks: selectedSnacks,
@@ -148,7 +163,7 @@ export default function BookingModal({ movie, onClose, user, onBookingSuccess })
         onBookingSuccess(res.data);
       }
     } catch (err) {
-      setError(err.response?.data?.error || 'Booking failed. Please try again.');
+      setError(err.response?.data?.error || err.response?.data?.message || 'Booking failed. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -157,11 +172,13 @@ export default function BookingModal({ movie, onClose, user, onBookingSuccess })
   const resolvedMode = bookingData?.paymentMode || paymentMode;
   const resolvedStatus = bookingData?.paymentStatus || 'Paid';
   const resolvedRef = bookingData?.paymentRef || 'PAY-CONFIRMED';
+  const resolvedDate = bookingData?.showDate || showDate;
 
   const qrPayload = bookingData
     ? JSON.stringify({
         code: bookingData.bookingCode,
         movie: movie.title,
+        showDate: resolvedDate,
         showtime: bookingData.showtime,
         seats: bookingData.seats,
         total: bookingData.totalPrice,
@@ -198,6 +215,7 @@ export default function BookingModal({ movie, onClose, user, onBookingSuccess })
 
               <div className="ticket-details">
                 <div><span>BOOKING ID</span><strong>{bookingData.bookingCode}</strong></div>
+                <div><span>DATE</span><strong>{resolvedDate}</strong></div>
                 <div><span>SHOWTIME</span><strong>{bookingData.showtime}</strong></div>
                 <div><span>SEATS</span><strong>{bookingData.seats.join(', ')}</strong></div>
                 <div><span>PAYMENT</span><strong>{resolvedMode} • {resolvedStatus}</strong></div>
@@ -218,6 +236,20 @@ export default function BookingModal({ movie, onClose, user, onBookingSuccess })
           </div>
         ) : step === 1 ? (
           <>
+            <div className="date-picker-group">
+              <label htmlFor="show-date" style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                Select Date
+              </label>
+              <input
+                id="show-date"
+                type="date"
+                min={today}
+                value={showDate}
+                onChange={(e) => setShowDate(e.target.value)}
+                style={{ ...inputStyle, colorScheme: 'dark', marginTop: '0.35rem', marginBottom: '0.85rem' }}
+              />
+            </div>
+
             <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>Select Showtime</p>
             <div className="showtime-pills">
               {SHOWTIMES.map((time) => (
