@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { QRCodeSVG } from 'qrcode.react';
 import { API_URL } from '../config/api';
@@ -77,11 +78,7 @@ export default function MyTicketsDrawer({ isOpen, onClose, user }) {
 
   return (
     <>
-      <div
-        className="drawer-overlay"
-        style={{ zIndex: 1000 }}
-        onClick={onClose}
-      >
+      <div className="drawer-overlay" onClick={onClose}>
         <div className="drawer-panel" onClick={(e) => e.stopPropagation()}>
           <div className="drawer-header">
             <h2>
@@ -150,112 +147,117 @@ export default function MyTicketsDrawer({ isOpen, onClose, user }) {
         </div>
       </div>
 
-      {/* Ticket Pass / History Pop-up Modal */}
-      {selectedTicket && selectedMeta && (
-        <div
-          className="modal-overlay"
-          style={{ zIndex: 10000 }}
-          onClick={() => setSelectedTicket(null)}
-        >
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <div>
-                <h2>{selectedTicket.movieId?.title || 'Movie Ticket'}</h2>
-                <p>
-                  {selectedMeta.formattedDate} • {selectedTicket.showtime}
-                </p>
+      {/* Portal QR Ticket Pop-up to document.body above all overlays */}
+      {selectedTicket &&
+        selectedMeta &&
+        createPortal(
+          <div
+            className="modal-overlay"
+            ref={(el) => {
+              if (el) el.style.setProperty('z-index', '99999', 'important');
+            }}
+            onClick={() => setSelectedTicket(null)}
+          >
+            <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+              <div className="modal-header">
+                <div>
+                  <h2>{selectedTicket.movieId?.title || 'Movie Ticket'}</h2>
+                  <p>
+                    {selectedMeta.formattedDate} • {selectedTicket.showtime}
+                  </p>
+                </div>
+                <button className="close-icon" onClick={() => setSelectedTicket(null)}>
+                  <i className="bx bx-x"></i>
+                </button>
               </div>
-              <button className="close-icon" onClick={() => setSelectedTicket(null)}>
-                <i className="bx bx-x"></i>
+
+              <div className="ticket-stub">
+                {!selectedMeta.isExpired ? (
+                  <>
+                    <h3>
+                      <i className="bx bxs-check-circle"></i> Valid Ticket Pass
+                    </h3>
+                    <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                      QR valid only on <strong>{selectedMeta.formattedDate}</strong> for the{' '}
+                      <strong>{selectedTicket.showtime}</strong> show
+                    </p>
+
+                    <div className="qr-wrapper">
+                      <QRCodeSVG
+                        value={qrPayload}
+                        size={135}
+                        bgColor="#ffffff"
+                        fgColor="#090a0f"
+                        level="M"
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <h3 style={{ color: '#ff6b6b' }}>
+                      <i className="bx bx-time-five"></i> QR Code Expired
+                    </h3>
+                    <p
+                      style={{
+                        fontSize: '0.78rem',
+                        color: 'var(--text-muted)',
+                        marginBottom: '0.9rem',
+                      }}
+                    >
+                      This QR pass was valid only for <strong>{selectedMeta.formattedDate}</strong> at{' '}
+                      <strong>{selectedTicket.showtime}</strong>. Past ticket details are saved below.
+                    </p>
+                  </>
+                )}
+
+                <div className="ticket-details">
+                  <div>
+                    <span>BOOKING ID</span>
+                    <strong>{selectedTicket.bookingCode}</strong>
+                  </div>
+                  <div>
+                    <span>SHOW DATE</span>
+                    <strong>{selectedMeta.formattedDate}</strong>
+                  </div>
+                  <div>
+                    <span>SHOWTIME</span>
+                    <strong>{selectedTicket.showtime}</strong>
+                  </div>
+                  <div>
+                    <span>SEATS</span>
+                    <strong>{selectedTicket.seats.join(', ')}</strong>
+                  </div>
+                  <div>
+                    <span>PAYMENT</span>
+                    <strong>
+                      {selectedTicket.paymentMode || 'UPI'} • {selectedTicket.paymentStatus || 'Paid'}
+                    </strong>
+                  </div>
+                  <div>
+                    <span>TOTAL PAID</span>
+                    <strong>₹{selectedTicket.totalPrice}</strong>
+                  </div>
+                </div>
+
+                {selectedTicket.snacks?.length > 0 && (
+                  <div className="ticket-snacks">
+                    <span>SNACKS: </span>
+                    {selectedTicket.snacks.map((s) => `${s.qty}x ${s.name}`).join(', ')}
+                  </div>
+                )}
+              </div>
+
+              <button
+                className="btn"
+                style={{ width: '100%' }}
+                onClick={() => setSelectedTicket(null)}
+              >
+                Close
               </button>
             </div>
-
-            <div className="ticket-stub">
-              {!selectedMeta.isExpired ? (
-                <>
-                  <h3>
-                    <i className="bx bxs-check-circle"></i> Valid Ticket Pass
-                  </h3>
-                  <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                    QR valid only on <strong>{selectedMeta.formattedDate}</strong> for the{' '}
-                    <strong>{selectedTicket.showtime}</strong> show
-                  </p>
-
-                  <div className="qr-wrapper">
-                    <QRCodeSVG
-                      value={qrPayload}
-                      size={135}
-                      bgColor="#ffffff"
-                      fgColor="#090a0f"
-                      level="M"
-                    />
-                  </div>
-                </>
-              ) : (
-                <>
-                  <h3 style={{ color: '#ff6b6b' }}>
-                    <i className="bx bx-time-five"></i> QR Code Expired
-                  </h3>
-                  <p
-                    style={{
-                      fontSize: '0.78rem',
-                      color: 'var(--text-muted)',
-                      marginBottom: '0.9rem',
-                    }}
-                  >
-                    This QR pass was valid only for <strong>{selectedMeta.formattedDate}</strong> at{' '}
-                    <strong>{selectedTicket.showtime}</strong>. Past ticket details are saved below.
-                  </p>
-                </>
-              )}
-
-              <div className="ticket-details">
-                <div>
-                  <span>BOOKING ID</span>
-                  <strong>{selectedTicket.bookingCode}</strong>
-                </div>
-                <div>
-                  <span>SHOW DATE</span>
-                  <strong>{selectedMeta.formattedDate}</strong>
-                </div>
-                <div>
-                  <span>SHOWTIME</span>
-                  <strong>{selectedTicket.showtime}</strong>
-                </div>
-                <div>
-                  <span>SEATS</span>
-                  <strong>{selectedTicket.seats.join(', ')}</strong>
-                </div>
-                <div>
-                  <span>PAYMENT</span>
-                  <strong>
-                    {selectedTicket.paymentMode || 'UPI'} • {selectedTicket.paymentStatus || 'Paid'}
-                  </strong>
-                </div>
-                <div>
-                  <span>TOTAL PAID</span>
-                  <strong>₹{selectedTicket.totalPrice}</strong>
-                </div>
-              </div>
-
-              {selectedTicket.snacks?.length > 0 && (
-                <div className="ticket-snacks">
-                  <span>SNACKS: </span>
-                  {selectedTicket.snacks.map((s) => `${s.qty}x ${s.name}`).join(', ')}
-                </div>
-              )}
-            </div>
-
-            <button
-              className="btn"
-              style={{ width: '100%' }}
-              onClick={() => setSelectedTicket(null)}
-            >
-              Close
-            </button>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </>
   );
 }
