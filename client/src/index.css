@@ -2309,12 +2309,14 @@ body,
 
 /* Style inactive dots */
 .swiper-pagination-bullet {
-  background: #666 !important;
+  background-color: #666 !important;
   opacity: 0.6 !important;
+  transition: transform 0.2s ease;
 }
 
-/* Change the active blue dot to CineWave red */
+/* Highlight the active dot in CineWave red */
 .swiper-pagination-bullet-active {
-  background: #e50914 !important;
+  background-color: #e50914 !important;
   opacity: 1 !important;
+  transform: scale(1.2);
 }
