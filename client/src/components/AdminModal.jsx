@@ -59,7 +59,7 @@ export default function AdminModal({
       duration: movie.duration || '120 min',
       rating: movie.rating ?? '4.5',
       category: movie.category || 'now-showing',
-      poster: movie.poster || '',
+      poster: movie.poster || movie.posterUrl || '',
       trailerUrl: movie.trailerUrl || '',
       description: movie.description || '',
     });
@@ -108,8 +108,9 @@ export default function AdminModal({
   };
 
   const toggleCategory = async (movie) => {
-    const nextCategory =
-      movie.category === 'coming-soon' ? 'now-showing' : 'coming-soon';
+    const isComingSoon =
+      movie.category === 'coming-soon' || movie.category === 'coming_soon';
+    const nextCategory = isComingSoon ? 'now-showing' : 'coming-soon';
     setLoading(true);
     setStatusMsg('');
 
@@ -119,7 +120,7 @@ export default function AdminModal({
         { category: nextCategory },
         getAuthConfig()
       );
-      setStatusMsg(`Moved "${movie.title}" to ${nextCategory}.`);
+      setStatusMsg(`Moved "${movie.title}" to ${isComingSoon ? 'Now Showing' : 'Coming Soon'}.`);
       if (onMoviesUpdated) await onMoviesUpdated();
     } catch (err) {
       setStatusMsg(
@@ -156,13 +157,16 @@ export default function AdminModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-header">
-          <h2>{editingId ? 'Edit Movie' : 'Admin Movie Manager'}</h2>
-          <button type="button" className="close-btn" onClick={onClose}>
-            &times;
+          <div>
+            <h2>{editingId ? 'Edit Movie' : 'Admin Movie Manager'}</h2>
+            <p>Add, update, or move movies across sections</p>
+          </div>
+          <button type="button" className="close-icon" onClick={onClose}>
+            <i className="bx bx-x"></i>
           </button>
         </div>
 
-        {statusMsg && <p className="status-message">{statusMsg}</p>}
+        {statusMsg && <p className="admin-status-msg">{statusMsg}</p>}
 
         <form onSubmit={handleSubmit} className="admin-form">
           <input
@@ -174,42 +178,44 @@ export default function AdminModal({
             required
           />
 
-          <input
-            type="text"
-            name="genre"
-            placeholder="Genre (e.g., Action, Romantic)"
-            value={form.genre}
-            onChange={handleChange}
-            required
-          />
+          <div className="admin-form-row">
+            <input
+              type="text"
+              name="genre"
+              placeholder="Genre (e.g., Action, Drama)"
+              value={form.genre}
+              onChange={handleChange}
+              required
+            />
+            <input
+              type="text"
+              name="duration"
+              placeholder="Duration (e.g., 120 min)"
+              value={form.duration}
+              onChange={handleChange}
+            />
+          </div>
 
-          <input
-            type="text"
-            name="duration"
-            placeholder="Duration (e.g., 120 min)"
-            value={form.duration}
-            onChange={handleChange}
-          />
-
-          <input
-            type="number"
-            step="0.1"
-            min="0"
-            max="5"
-            name="rating"
-            placeholder="Rating (0 - 5)"
-            value={form.rating}
-            onChange={handleChange}
-          />
-
-          <select
-            name="category"
-            value={form.category}
-            onChange={handleChange}
-          >
-            <option value="now-showing">Now Showing</option>
-            <option value="coming-soon">Coming Soon</option>
-          </select>
+          <div className="admin-form-row">
+            <input
+              type="number"
+              step="0.1"
+              min="0"
+              max="5"
+              name="rating"
+              placeholder="Rating (0 - 5)"
+              value={form.rating}
+              onChange={handleChange}
+            />
+            <select
+              name="category"
+              value={form.category}
+              onChange={handleChange}
+            >
+              <option value="now-showing">Now Showing</option>
+              <option value="coming-soon">Coming Soon</option>
+            </select>
+          </div>
 
           <input
             type="url"
@@ -236,7 +242,7 @@ export default function AdminModal({
           />
 
           <div className="form-actions">
-            <button type="submit" className="btn" disabled={loading}>
+            <button type="submit" className="btn" style={{ width: '100%' }} disabled={loading}>
               {loading
                 ? 'Saving...'
                 : editingId
@@ -246,7 +252,8 @@ export default function AdminModal({
             {editingId && (
               <button
                 type="button"
-                className="btn btn-secondary"
+                className="btn btn-glass"
+                style={{ width: '100%' }}
                 onClick={handleCancelEdit}
               >
                 Cancel Edit
@@ -257,27 +264,43 @@ export default function AdminModal({
 
         <div className="admin-movie-list">
           <h3>Existing Movies ({movies.length})</h3>
-          {movies.map((movie) => (
-            <div key={movie._id} className="admin-movie-row">
-              <div>
-                <strong>{movie.title}</strong>
-                <span> ({movie.category || 'now-showing'})</span>
+          {movies.map((movie) => {
+            const isComingSoon =
+              movie.category === 'coming-soon' || movie.category === 'coming_soon';
+            return (
+              <div key={movie._id} className="admin-movie-row">
+                <div className="admin-movie-meta">
+                  <strong>{movie.title}</strong>
+                  <span className={`admin-cat-badge ${isComingSoon ? 'soon' : 'now'}`}>
+                    {isComingSoon ? 'Coming Soon' : 'Now Showing'}
+                  </span>
+                </div>
+                <div className="row-buttons">
+                  <button
+                    type="button"
+                    className="btn-admin-edit"
+                    onClick={() => handleEditSelect(movie)}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-admin-move"
+                    onClick={() => toggleCategory(movie)}
+                  >
+                    {isComingSoon ? 'To Now Showing' : 'To Coming Soon'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-admin-delete"
+                    onClick={() => handleDelete(movie)}
+                  >
+                    Delete
+                  </button>
+                </div>
               </div>
-              <div className="row-buttons">
-                <button type="button" onClick={() => handleEditSelect(movie)}>
-                  Edit
-                </button>
-                <button type="button" onClick={() => toggleCategory(movie)}>
-                  {movie.category === 'coming-soon'
-                    ? 'Move to Now Showing'
-                    : 'Move to Coming Soon'}
-                </button>
-                <button type="button" onClick={() => handleDelete(movie)}>
-                  Delete
-                </button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>
