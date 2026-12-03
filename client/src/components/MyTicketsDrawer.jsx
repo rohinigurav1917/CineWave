@@ -30,7 +30,7 @@ const parseShowDateTime = (ticket) => {
   }
 
   const showStart = new Date(year, month - 1, day, hours, minutes, 0);
-  // QR stays valid until 3 hours after showtime starts (entry + full movie duration)
+  // QR stays valid until 3 hours after showtime starts
   const showExpiry = new Date(showStart.getTime() + 3 * 60 * 60 * 1000);
   const formattedDate = showStart.toLocaleDateString('en-IN');
   const isoDate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
@@ -77,7 +77,11 @@ export default function MyTicketsDrawer({ isOpen, onClose, user }) {
 
   return (
     <>
-      <div className="drawer-overlay" onClick={onClose}>
+      <div
+        className="drawer-overlay"
+        style={{ zIndex: 1000 }}
+        onClick={onClose}
+      >
         <div className="drawer-panel" onClick={(e) => e.stopPropagation()}>
           <div className="drawer-header">
             <h2>
@@ -150,7 +154,7 @@ export default function MyTicketsDrawer({ isOpen, onClose, user }) {
       {selectedTicket && selectedMeta && (
         <div
           className="modal-overlay"
-          style={{ zIndex: 1200 }}
+          style={{ zIndex: 10000 }}
           onClick={() => setSelectedTicket(null)}
         >
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
