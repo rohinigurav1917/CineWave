@@ -2507,3 +2507,8 @@ body,
     grid-template-columns: 1fr;
   }
 }
+
+.admin-form textarea {
+  resize: none !important;
+  min-height: 76px;
+}

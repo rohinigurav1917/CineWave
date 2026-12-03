@@ -3,11 +3,12 @@ const router = express.Router();
 const Booking = require('../models/Booking');
 
 const SEAT_HOLD_HOURS = 3;
+const DEFAULT_VENUE = 'INOX Megaplex: Inorbit Mall, Malad (W)';
 
-// GET occupied seats for a movie + date + showtime (within last 3 hours)
+// GET occupied seats for a movie + venue + date + showtime (within last 3 hours)
 router.get('/occupied', async (req, res) => {
   try {
-    const { movieId, showDate, showtime } = req.query;
+    const { movieId, venue, showDate, showtime } = req.query;
     const cutoffTime = new Date(Date.now() - SEAT_HOLD_HOURS * 60 * 60 * 1000);
 
     const filter = {
@@ -15,6 +16,7 @@ router.get('/occupied', async (req, res) => {
       showtime,
       createdAt: { $gte: cutoffTime },
     };
+    if (venue) filter.venue = venue;
     if (showDate) filter.showDate = showDate;
 
     const activeBookings = await Booking.find(filter);
@@ -29,13 +31,15 @@ router.get('/occupied', async (req, res) => {
 // POST create new booking
 router.post('/', async (req, res) => {
   try {
-    const { movieId, showDate, showtime, seats, snacks, totalPrice, paymentMode, userId } = req.body;
+    const { movieId, venue, showDate, showtime, seats, snacks, totalPrice, paymentMode, userId } = req.body;
     const cutoffTime = new Date(Date.now() - SEAT_HOLD_HOURS * 60 * 60 * 1000);
 
+    const resolvedVenue = venue || DEFAULT_VENUE;
     const resolvedShowDate = showDate || new Date().toISOString().split('T')[0];
 
     const existing = await Booking.find({
       movieId,
+      venue: resolvedVenue,
       showDate: resolvedShowDate,
       showtime,
       createdAt: { $gte: cutoffTime },
@@ -43,7 +47,7 @@ router.post('/', async (req, res) => {
     });
 
     if (existing.length > 0) {
-      return res.status(409).json({ error: 'One or more selected seats were just booked.' });
+      return res.status(409).json({ error: 'One or more selected seats were just booked at this venue.' });
     }
 
     const bookingCode = `CW-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
@@ -53,6 +57,7 @@ router.post('/', async (req, res) => {
       userId,
       movieId,
       bookingCode,
+      venue: resolvedVenue,
       showDate: resolvedShowDate,
       showtime,
       seats,

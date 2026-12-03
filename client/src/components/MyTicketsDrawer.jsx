@@ -4,6 +4,8 @@ import axios from 'axios';
 import { QRCodeSVG } from 'qrcode.react';
 import { API_URL } from '../config/api';
 
+const DEFAULT_VENUE = 'INOX Megaplex: Inorbit Mall, Malad (W)';
+
 const getTicketDateState = (ticket) => {
   let year, month, day;
 
@@ -26,7 +28,7 @@ const getTicketDateState = (ticket) => {
   const formattedDate = showDateObj.toLocaleDateString('en-IN');
   const isoDate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 
-  let status = 'active'; // 'upcoming' | 'active' | 'expired'
+  let status = 'active';
   if (showMidnight > todayMidnight) {
     status = 'upcoming';
   } else if (showMidnight < todayMidnight) {
@@ -57,11 +59,13 @@ export default function MyTicketsDrawer({ isOpen, onClose, user }) {
   if (!isOpen) return null;
 
   const selectedMeta = selectedTicket ? getTicketDateState(selectedTicket) : null;
+  const selectedVenue = selectedTicket?.venue || DEFAULT_VENUE;
 
   const qrPayload = selectedTicket
     ? JSON.stringify({
         code: selectedTicket.bookingCode,
         movie: selectedTicket.movieId?.title || 'Movie',
+        venue: selectedVenue,
         showDate: selectedMeta.isoDate,
         showtime: selectedTicket.showtime,
         seats: selectedTicket.seats,
@@ -98,6 +102,7 @@ export default function MyTicketsDrawer({ isOpen, onClose, user }) {
             ) : (
               tickets.map((ticket) => {
                 const { formattedDate, status } = getTicketDateState(ticket);
+                const ticketVenue = ticket.venue || DEFAULT_VENUE;
                 const badgeLabel =
                   status === 'upcoming' ? 'Upcoming' : status === 'expired' ? 'Expired' : 'Active QR';
                 const badgeStyle =
@@ -119,7 +124,7 @@ export default function MyTicketsDrawer({ isOpen, onClose, user }) {
                       {ticket.movieId?.posterUrl && (
                         <img src={ticket.movieId.posterUrl} alt={ticket.movieId.title} />
                       )}
-                      <div style={{ flex: 1 }}>
+                      <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem' }}>
                           <h4>{ticket.movieId?.title || 'Movie'}</h4>
                           <span
@@ -128,6 +133,7 @@ export default function MyTicketsDrawer({ isOpen, onClose, user }) {
                               fontWeight: 600,
                               padding: '0.18rem 0.5rem',
                               borderRadius: '999px',
+                              flexShrink: 0,
                               ...badgeStyle,
                             }}
                           >
@@ -135,6 +141,9 @@ export default function MyTicketsDrawer({ isOpen, onClose, user }) {
                           </span>
                         </div>
                         <span className="ticket-code">{ticket.bookingCode}</span>
+                        <p style={{ fontSize: '0.73rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
+                          <i className="bx bxs-map" style={{ color: 'var(--main-color)' }}></i> {ticketVenue}
+                        </p>
                         <p>{ticket.showtime} • Seats: <strong>{ticket.seats.join(', ')}</strong></p>
                       </div>
                     </div>
@@ -285,6 +294,10 @@ export default function MyTicketsDrawer({ isOpen, onClose, user }) {
                 </div>
 
                 <div className="ticket-details">
+                  <div style={{ gridColumn: '1 / -1' }}>
+                    <span>VENUE</span>
+                    <strong>{selectedVenue}</strong>
+                  </div>
                   <div>
                     <span>BOOKING ID</span>
                     <strong>{selectedTicket.bookingCode}</strong>

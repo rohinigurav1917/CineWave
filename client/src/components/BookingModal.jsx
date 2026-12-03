@@ -3,11 +3,39 @@ import axios from 'axios';
 import { QRCodeSVG } from 'qrcode.react';
 import { API_URL } from '../config/api';
 
+const VENUES = [
+  {
+    id: 'inox-malad',
+    name: 'INOX Megaplex: Inorbit Mall, Malad (W)',
+    prices: { standard: 200, premium: 250, recliner: 350 },
+  },
+  {
+    id: 'pvr-goregaon',
+    name: 'PVR ICON: Oberoi Mall, Goregaon (E)',
+    prices: { standard: 220, premium: 280, recliner: 400 },
+  },
+  {
+    id: 'inox-ghatkopar',
+    name: 'INOX: R-City Mall, Ghatkopar (W)',
+    prices: { standard: 190, premium: 240, recliner: 330 },
+  },
+  {
+    id: 'pvr-lower-parel',
+    name: 'PVR ICON: Phoenix Palladium, Lower Parel',
+    prices: { standard: 280, premium: 360, recliner: 520 },
+  },
+  {
+    id: 'cinepolis-seawoods',
+    name: 'Cinepolis: Nexus Seawoods, Navi Mumbai',
+    prices: { standard: 180, premium: 230, recliner: 310 },
+  },
+];
+
 const ROWS = [
-  { label: 'A', tier: 'Standard', price: 200, className: 'tier-standard' },
-  { label: 'B', tier: 'Premium', price: 250, className: 'tier-premium' },
-  { label: 'C', tier: 'Premium', price: 250, className: 'tier-premium' },
-  { label: 'D', tier: 'Recliner', price: 350, className: 'tier-recliner' },
+  { label: 'A', tier: 'Standard', tierKey: 'standard', className: 'tier-standard' },
+  { label: 'B', tier: 'Premium', tierKey: 'premium', className: 'tier-premium' },
+  { label: 'C', tier: 'Premium', tierKey: 'premium', className: 'tier-premium' },
+  { label: 'D', tier: 'Recliner', tierKey: 'recliner', className: 'tier-recliner' },
 ];
 const COLS = [1, 2, 3, 4, 5, 6];
 const SHOWTIMES = ['1:30 PM', '4:30 PM', '7:00 PM', '10:15 PM'];
@@ -41,9 +69,10 @@ const formatDisplayDate = (isoDate) => {
   return Number.isNaN(parsed.getTime()) ? isoDate : parsed.toLocaleDateString('en-IN');
 };
 
-const getSeatPrice = (seatId) => {
+const getSeatPrice = (seatId, venueObj) => {
   const rowObj = ROWS.find((r) => r.label === seatId[0]);
-  return rowObj ? rowObj.price : 250;
+  const tierKey = rowObj ? rowObj.tierKey : 'premium';
+  return venueObj.prices[tierKey];
 };
 
 const inputStyle = {
@@ -61,6 +90,7 @@ export default function BookingModal({ movie, onClose, user, onBookingSuccess })
   const today = getTodayDate();
 
   const [step, setStep] = useState(1); // 1 = Seats, 2 = Snacks & Payment
+  const [venue, setVenue] = useState(VENUES[0].name);
   const [showDate, setShowDate] = useState(today);
   const [selectedSeats, setSelectedSeats] = useState([]);
   const [occupiedSeats, setOccupiedSeats] = useState([]);
@@ -75,6 +105,8 @@ export default function BookingModal({ movie, onClose, user, onBookingSuccess })
   const [bookingData, setBookingData] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  const activeVenue = VENUES.find((v) => v.name === venue) || VENUES[0];
 
   useEffect(() => {
     if (!movie?._id) return;
@@ -91,18 +123,18 @@ export default function BookingModal({ movie, onClose, user, onBookingSuccess })
     setError('');
     axios
       .get(
-        `${API_URL}/api/bookings/occupied?movieId=${movie._id}&showDate=${encodeURIComponent(showDate)}&showtime=${encodeURIComponent(showtime)}`
+        `${API_URL}/api/bookings/occupied?movieId=${movie._id}&venue=${encodeURIComponent(venue)}&showDate=${encodeURIComponent(showDate)}&showtime=${encodeURIComponent(showtime)}`
       )
       .then((res) => {
         const seats = Array.isArray(res.data) ? res.data : res.data?.occupiedSeats || [];
         setOccupiedSeats(seats);
       })
       .catch((err) => console.error('Failed to load seats:', err));
-  }, [movie?._id, showDate, showtime]);
+  }, [movie?._id, venue, showDate, showtime]);
 
   if (!movie) return null;
 
-  const seatsTotal = selectedSeats.reduce((sum, seatId) => sum + getSeatPrice(seatId), 0);
+  const seatsTotal = selectedSeats.reduce((sum, seatId) => sum + getSeatPrice(seatId, activeVenue), 0);
   const selectedSnacks = SNACKS_MENU.filter((item) => (snackQty[item.id] || 0) > 0).map((item) => ({
     name: item.name,
     qty: snackQty[item.id],
@@ -154,6 +186,7 @@ export default function BookingModal({ movie, onClose, user, onBookingSuccess })
     try {
       const res = await axios.post(`${API_URL}/api/bookings`, {
         movieId: movie._id,
+        venue,
         showDate,
         showtime,
         seats: selectedSeats,
@@ -178,6 +211,7 @@ export default function BookingModal({ movie, onClose, user, onBookingSuccess })
   const resolvedMode = bookingData?.paymentMode || paymentMode;
   const resolvedStatus = bookingData?.paymentStatus || 'Paid';
   const resolvedRef = bookingData?.paymentRef || 'PAY-CONFIRMED';
+  const resolvedVenue = bookingData?.venue || venue;
   const resolvedDate = bookingData?.showDate || showDate;
   const displayDate = formatDisplayDate(resolvedDate);
   const isUpcomingBooking = resolvedDate > today;
@@ -186,6 +220,7 @@ export default function BookingModal({ movie, onClose, user, onBookingSuccess })
     ? JSON.stringify({
         code: bookingData.bookingCode,
         movie: movie.title,
+        venue: resolvedVenue,
         showDate: resolvedDate,
         showtime: bookingData.showtime,
         seats: bookingData.seats,
@@ -269,12 +304,15 @@ export default function BookingModal({ movie, onClose, user, onBookingSuccess })
               </div>
 
               <div className="ticket-details">
+                <div style={{ gridColumn: '1 / -1' }}>
+                  <span>VENUE</span>
+                  <strong>{resolvedVenue}</strong>
+                </div>
                 <div><span>BOOKING ID</span><strong>{bookingData.bookingCode}</strong></div>
                 <div><span>DATE</span><strong>{displayDate}</strong></div>
                 <div><span>SHOWTIME</span><strong>{bookingData.showtime}</strong></div>
                 <div><span>SEATS</span><strong>{bookingData.seats.join(', ')}</strong></div>
                 <div><span>PAYMENT</span><strong>{resolvedMode} • {resolvedStatus}</strong></div>
-                <div><span>PAYMENT REF</span><strong>{resolvedRef}</strong></div>
                 <div><span>TOTAL PAID</span><strong>₹{bookingData.totalPrice}</strong></div>
               </div>
 
@@ -291,6 +329,24 @@ export default function BookingModal({ movie, onClose, user, onBookingSuccess })
           </div>
         ) : step === 1 ? (
           <>
+            <div className="venue-picker-group">
+              <label htmlFor="venue-select" style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                Select Venue / Cinema
+              </label>
+              <select
+                id="venue-select"
+                value={venue}
+                onChange={(e) => setVenue(e.target.value)}
+                style={{ ...inputStyle, marginTop: '0.35rem', marginBottom: '0.75rem', cursor: 'pointer' }}
+              >
+                {VENUES.map((v) => (
+                  <option key={v.id} value={v.name} style={{ background: '#141722', color: '#fff' }}>
+                    {v.name} (₹{v.prices.standard}–₹{v.prices.recliner})
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <div className="date-picker-group">
               <label htmlFor="show-date" style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
                 Select Date
@@ -328,13 +384,14 @@ export default function BookingModal({ movie, onClose, user, onBookingSuccess })
                   const seatId = `${row.label}${col}`;
                   const isOccupied = occupiedSeats.includes(seatId);
                   const isSelected = selectedSeats.includes(seatId);
+                  const seatPrice = getSeatPrice(seatId, activeVenue);
                   return (
                     <button
                       key={seatId}
                       className={`seat ${row.className} ${isOccupied ? 'occupied' : ''} ${isSelected ? 'selected' : ''}`}
                       onClick={() => toggleSeat(seatId)}
                       disabled={isOccupied}
-                      title={`${row.tier} - ₹${row.price}`}
+                      title={`${row.tier} - ₹${seatPrice}`}
                     >
                       {seatId}
                     </button>
@@ -344,9 +401,9 @@ export default function BookingModal({ movie, onClose, user, onBookingSuccess })
             </div>
 
             <div className="seat-legend">
-              <span><i className="legend-dot" style={{ border: '1px solid #38bdf8' }}></i>Std ₹200</span>
-              <span><i className="legend-dot" style={{ border: '1px solid #a855f7' }}></i>Prem ₹250</span>
-              <span><i className="legend-dot" style={{ border: '1px solid #facc15' }}></i>Recliner ₹350</span>
+              <span><i className="legend-dot" style={{ border: '1px solid #38bdf8' }}></i>Std ₹{activeVenue.prices.standard}</span>
+              <span><i className="legend-dot" style={{ border: '1px solid #a855f7' }}></i>Prem ₹{activeVenue.prices.premium}</span>
+              <span><i className="legend-dot" style={{ border: '1px solid #facc15' }}></i>Recliner ₹{activeVenue.prices.recliner}</span>
               <span><i className="legend-dot" style={{ background: '#2b2d38' }}></i>Booked</span>
             </div>
 
